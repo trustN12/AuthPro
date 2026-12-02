@@ -1,0 +1,97 @@
+import mongoose from "mongoose";
+
+//todo: Define the User Schema
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "Name is required"],
+      trim: true,
+      minlength: 2,
+      maxlength: 50,
+    },
+
+    email: {
+      type: String,
+      required: [true, "Email is required"],
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+
+    password: {
+      type: String,
+      required: [true, "Password is required"],
+      minlength: 8,
+      select: false,
+    },
+
+    role: {
+      type: String,
+      enum: ["user", "admin"],
+      default: "user",
+    },
+
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+  },
+  {
+    timestamps: true,
+  },
+);
+
+//todo: Create the User Model
+const User = mongoose.model("User", userSchema);
+
+export default User;
+
+
+
+
+
+
+
+
+//! Understand Schema and Model
+
+/* These two terms are very important in Mongoose.
+
+//? What is a Schema?
+-- A schema defines the structure of our documents.
+  For example, every user should have a name, email and password.
+
+//? What is a Model?
+-- A model is created from a schema. We use it to perform database operations
+ such as creating, reading, updating and deleting users.
+
+
+
+Field	              Purpose
+-----               -------
+name	              User's full name
+email	              User's email address
+password	          User's hashed password
+role	              User or admin
+isEmailVerified	    Email verification status
+isActive	          Account status
+timestamps	        Automatically manages createdAt and updatedAt
+
+
+//todo: A few important concepts:
+- required: This field must be provided.
+- unique: Creates a uniqueness constraint/index for the email. It is not a normal Mongoose validator.
+- trim: Removes unnecessary spaces.
+- lowercase: Converts email to lowercase.
+- enum: Allows only predefined values.
+- default: Sets a default value.
+- select: false: Excludes the password from normal query results unless explicitly requested.
+- timestamps: Automatically adds createdAt and updatedAt.
+
+*/
