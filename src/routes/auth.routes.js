@@ -9,6 +9,11 @@ import {
   getCurrentUser,
 } from "../controllers/auth.controller.js";
 
+import {
+  showVerificationPage,
+  verifyEmail,
+} from "../controllers/email.controller.js";
+
 import { protect } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
@@ -21,6 +26,10 @@ router.post("/login", loginUser);
 router.post("/refresh-token", refreshAccessToken);
 
 router.post("/logout", logoutUser);
+
+router.get("/verify-email/:token", showVerificationPage);
+
+router.post("/verify-email/:token", verifyEmail);
 
 // Protected route
 router.get("/me", protect, getCurrentUser);

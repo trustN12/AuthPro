@@ -4,6 +4,7 @@ import helmet from "helmet";
 // import dotenv from "dotenv";
 
 import authRoutes from "./routes/auth.routes.js";
+import emailRoutes from "./routes/email.routes.js";
 
 // dotenv.config();
 
@@ -45,6 +46,9 @@ app.get("/api/v1/health", (req, res) => {
 
 // Authentication routes
 app.use("/api/v1/auth", authRoutes);
+
+
+app.use("/api/v1/email", emailRoutes);
 
 
 export default app;

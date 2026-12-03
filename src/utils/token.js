@@ -54,6 +54,30 @@ export const generateTokenPair = (user) => {
 
 
 
+//todo: Generate a secure email verification token
+export const generateEmailVerificationToken = () => {
+  // Generate 32 random bytes (256 bits)
+  const verificationToken = crypto
+    .randomBytes(32)
+    .toString("hex");
+
+  // Hash the original token
+  const hashedToken = hashToken(verificationToken);
+
+  // Token expires after 24 hours
+  const expiresAt = new Date(
+    Date.now() + 24 * 60 * 60 * 1000
+  );
+
+  return {
+    verificationToken,
+    hashedToken,
+    expiresAt,
+  };
+};
+
+
+
 //!! UNDERSTAND THIS FILE !!//
 
 /* 
