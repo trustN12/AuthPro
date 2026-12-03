@@ -1,0 +1,44 @@
+
+import express from "express";
+
+import {
+  registerUser,
+  loginUser,
+  refreshAccessToken,
+  logoutUser,
+  getCurrentUser,
+} from "../controllers/auth.controller.js";
+
+import { protect } from "../middlewares/auth.middleware.js";
+
+const router = express.Router();
+
+// Public routes
+router.post("/register", registerUser);
+
+router.post("/login", loginUser);
+
+router.post("/refresh-token", refreshAccessToken);
+
+router.post("/logout", logoutUser);
+
+// Protected route
+router.get("/me", protect, getCurrentUser);
+
+export default router;
+
+
+
+
+
+
+/*
+
+What is a route?
+- A route connects an HTTP endpoint to a controller function.
+
+For example: router.post("/register", registerUser);
+- This means whenever a client sends a POST request to /register, 
+Express executes registerUser.
+
+*/

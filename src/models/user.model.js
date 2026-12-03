@@ -41,6 +41,12 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
+    // Stores a hash of the current refresh token
+    refreshTokenHash: {
+      type: String,
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -51,13 +57,6 @@ const userSchema = new mongoose.Schema(
 const User = mongoose.model("User", userSchema);
 
 export default User;
-
-
-
-
-
-
-
 
 //! Understand Schema and Model
 

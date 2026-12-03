@@ -3,6 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 // import dotenv from "dotenv";
 
+import authRoutes from "./routes/auth.routes.js";
+
 // dotenv.config();
 
 //todo: express() creates our application.
@@ -39,6 +41,10 @@ app.get("/api/v1/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+
+// Authentication routes
+app.use("/api/v1/auth", authRoutes);
 
 
 export default app;
