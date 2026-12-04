@@ -3,6 +3,8 @@ import jwt from "jsonwebtoken";
 
 import User from "../models/user.model.js";
 
+import Session from "../models/session.model.js";
+
 import { sendEmail } from "../config/mail.js";
 
 import { generateEmailVerificationToken } from "../utils/token.js";
@@ -215,6 +217,87 @@ export const registerUser = async (req, res) => {
 // LOGIN USER
 // ======================================
 
+// export const loginUser = async (req, res) => {
+//   try {
+//     const { email, password } = req.body;
+
+//     if (!email || !password) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Email and password are required",
+//       });
+//     }
+
+//     const normalizedEmail = email.trim().toLowerCase();
+
+//     // Find user and explicitly include password
+//     const user = await User.findOne({
+//       email: normalizedEmail,
+//     }).select("+password");
+
+//     if (!user) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Invalid email or password",
+//       });
+//     }
+
+//     if (!user.isActive) {
+//       return res.status(403).json({
+//         success: false,
+//         message: "Your account is inactive",
+//       });
+//     }
+
+//     // Compare password with stored hash
+//     const isPasswordCorrect = await bcrypt.compare(password, user.password);
+
+//     if (!isPasswordCorrect) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Invalid email or password",
+//       });
+//     }
+
+//     // Check whether the user's email is verified
+//     if (!user.isEmailVerified) {
+//       return res.status(403).json({
+//         success: false,
+//         message: "Please verify your email before logging in.",
+//       });
+//     }
+
+//     // Generate new tokens
+//     const tokens = generateTokenPair(user);
+
+//     // Store hashed refresh token
+//     user.refreshTokenHash = hashToken(tokens.refreshToken);
+
+//     await user.save();
+
+//     return res.status(200).json({
+//       success: true,
+//       message: "Login successful",
+
+//       user: {
+//         id: user._id,
+//         name: user.name,
+//         email: user.email,
+//         role: user.role,
+//       },
+
+//       tokens,
+//     });
+//   } catch (error) {
+//     console.error("Login error:", error.message);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Internal server error",
+//     });
+//   }
+// };
+
 export const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -222,13 +305,12 @@ export const loginUser = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({
         success: false,
-        message: "Email and password are required",
+        message: "Email and password are required.",
       });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Find user and explicitly include password
     const user = await User.findOne({
       email: normalizedEmail,
     }).select("+password");
@@ -236,28 +318,29 @@ export const loginUser = async (req, res) => {
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password",
+        message: "Invalid email or password.",
       });
     }
 
     if (!user.isActive) {
       return res.status(403).json({
         success: false,
-        message: "Your account is inactive",
+        message: "Your account is inactive.",
       });
     }
 
-    // Compare password with stored hash
-    const isPasswordCorrect = await bcrypt.compare(password, user.password);
+    const isPasswordCorrect = await bcrypt.compare(
+      password,
+      user.password
+    );
 
     if (!isPasswordCorrect) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password",
+        message: "Invalid email or password.",
       });
     }
 
-    // Check whether the user's email is verified
     if (!user.isEmailVerified) {
       return res.status(403).json({
         success: false,
@@ -265,33 +348,63 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    // Generate new tokens
-    const tokens = generateTokenPair(user);
+    // Create a separate session for this login.
+    const session = new Session({
+      user: user._id,
+      userAgent: req.get("user-agent") || "Unknown",
+      ipAddress: req.ip || "Unknown",
+    });
 
-    // Store hashed refresh token
-    user.refreshTokenHash = hashToken(tokens.refreshToken);
+    // Include this session ID inside both JWTs.
+    const { accessToken, refreshToken } = generateTokenPair(
+      user,
+      session._id
+    );
 
-    await user.save();
+    // Store only the hashed refresh token in MongoDB.
+    session.refreshTokenHash = hashToken(refreshToken);
+
+    // Match the session expiry with the refresh token expiry.
+    const decodedRefreshToken = jwt.decode(refreshToken);
+
+    if (!decodedRefreshToken?.exp) {
+      throw new Error("Could not determine refresh token expiry.");
+    }
+
+    session.expiresAt = new Date(decodedRefreshToken.exp * 1000);
+    session.lastUsedAt = new Date();
+
+    await session.save();
 
     return res.status(200).json({
       success: true,
-      message: "Login successful",
-
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
+      message: "Login successful.",
+      data: {
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          isEmailVerified: user.isEmailVerified,
+        },
+        tokens: {
+          accessToken,
+          refreshToken,
+        },
+        session: {
+          id: session._id,
+          userAgent: session.userAgent,
+          ipAddress: session.ipAddress,
+          expiresAt: session.expiresAt,
+        },
       },
-
-      tokens,
     });
   } catch (error) {
     console.error("Login error:", error.message);
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error",
+      message: "Something went wrong during login.",
     });
   }
 };
@@ -300,6 +413,71 @@ export const loginUser = async (req, res) => {
 // REFRESH ACCESS TOKEN
 // ======================================
 
+// export const refreshAccessToken = async (req, res) => {
+//   try {
+//     const { refreshToken } = req.body;
+
+//     if (!refreshToken) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Refresh token is required",
+//       });
+//     }
+
+//     // Verify refresh token
+//     const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
+
+//     // Find user and retrieve stored refresh-token hash
+//     const user = await User.findById(decoded.sub).select("+refreshTokenHash");
+
+//     if (!user || !user.isActive || !user.refreshTokenHash) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Invalid refresh token",
+//       });
+//     }
+
+//     // Check whether token matches stored hash
+//     if (hashToken(refreshToken) !== user.refreshTokenHash) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Refresh token is invalid or has already been used",
+//       });
+//     }
+
+//     // Generate a new token pair
+//     const tokens = generateTokenPair(user);
+
+//     // Rotate refresh token
+//     user.refreshTokenHash = hashToken(tokens.refreshToken);
+
+//     await user.save();
+
+//     return res.status(200).json({
+//       success: true,
+//       message: "Tokens refreshed successfully",
+//       tokens,
+//     });
+//   } catch (error) {
+//     if (
+//       error.name === "TokenExpiredError" ||
+//       error.name === "JsonWebTokenError"
+//     ) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Refresh token is invalid or expired",
+//       });
+//     }
+
+//     console.error("Refresh token error:", error.message);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Internal server error",
+//     });
+//   }
+// };
+
 export const refreshAccessToken = async (req, res) => {
   try {
     const { refreshToken } = req.body;
@@ -307,52 +485,91 @@ export const refreshAccessToken = async (req, res) => {
     if (!refreshToken) {
       return res.status(400).json({
         success: false,
-        message: "Refresh token is required",
+        message: "Refresh token is required.",
       });
     }
 
-    // Verify refresh token
-    const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
+    // Verify the refresh token.
+    const decoded = jwt.verify(
+      refreshToken,
+      process.env.REFRESH_TOKEN_SECRET
+    );
 
-    // Find user and retrieve stored refresh-token hash
-    const user = await User.findById(decoded.sub).select("+refreshTokenHash");
-
-    if (!user || !user.isActive || !user.refreshTokenHash) {
+    // New session-based tokens must contain both user ID and session ID.
+    if (!decoded.sub || !decoded.sid) {
       return res.status(401).json({
         success: false,
-        message: "Invalid refresh token",
+        message: "Invalid refresh token.",
       });
     }
 
-    // Check whether token matches stored hash
-    if (hashToken(refreshToken) !== user.refreshTokenHash) {
-      return res.status(401).json({
-        success: false,
-        message: "Refresh token is invalid or has already been used",
-      });
-    }
+    // Find the exact session belonging to this user.
+    const session = await Session.findOne({
+      _id: decoded.sid,
+      user: decoded.sub,
+    }).select("+refreshTokenHash");
 
-    // Generate a new token pair
-    const tokens = generateTokenPair(user);
-
-    // Rotate refresh token
-    user.refreshTokenHash = hashToken(tokens.refreshToken);
-
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Tokens refreshed successfully",
-      tokens,
-    });
-  } catch (error) {
     if (
-      error.name === "TokenExpiredError" ||
-      error.name === "JsonWebTokenError"
+      !session ||
+      session.revokedAt ||
+      session.expiresAt <= new Date()
     ) {
       return res.status(401).json({
         success: false,
-        message: "Refresh token is invalid or expired",
+        message: "Session is expired or revoked. Please log in again.",
+      });
+    }
+
+    // Compare the submitted token with the stored hash.
+    if (session.refreshTokenHash !== hashToken(refreshToken)) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token.",
+      });
+    }
+
+    const user = await User.findById(decoded.sub);
+
+    if (!user || !user.isActive || !user.isEmailVerified) {
+      return res.status(401).json({
+        success: false,
+        message: "User account is unavailable.",
+      });
+    }
+
+    // Generate a new token pair for this same session.
+    const tokens = generateTokenPair(user, session._id);
+
+    // Rotate the stored refresh-token hash.
+    session.refreshTokenHash = hashToken(tokens.refreshToken);
+    session.lastUsedAt = new Date();
+
+    const newDecodedToken = jwt.decode(tokens.refreshToken);
+
+    if (!newDecodedToken?.exp) {
+      throw new Error("Could not determine refresh token expiry.");
+    }
+
+    session.expiresAt = new Date(newDecodedToken.exp * 1000);
+
+    await session.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Tokens refreshed successfully.",
+      data: {
+        tokens,
+      },
+    });
+  } catch (error) {
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError" ||
+      error.name === "CastError"
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired refresh token.",
       });
     }
 
@@ -360,7 +577,7 @@ export const refreshAccessToken = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error",
+      message: "Something went wrong while refreshing the token.",
     });
   }
 };
@@ -369,6 +586,64 @@ export const refreshAccessToken = async (req, res) => {
 // LOGOUT USER
 // ======================================
 
+// export const logoutUser = async (req, res) => {
+//   try {
+//     const { refreshToken } = req.body;
+
+//     if (!refreshToken) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Refresh token is required",
+//       });
+//     }
+
+//     const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
+
+//     const user = await User.findById(decoded.sub).select("+refreshTokenHash");
+
+//     if (!user || !user.refreshTokenHash) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Invalid refresh token",
+//       });
+//     }
+
+//     if (hashToken(refreshToken) !== user.refreshTokenHash) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Invalid refresh token",
+//       });
+//     }
+
+//     // Invalidate the stored refresh token
+//     user.refreshTokenHash = undefined;
+
+//     await user.save();
+
+//     return res.status(200).json({
+//       success: true,
+//       message: "Logout successful",
+//     });
+//   } catch (error) {
+//     if (
+//       error.name === "TokenExpiredError" ||
+//       error.name === "JsonWebTokenError"
+//     ) {
+//       return res.status(401).json({
+//         success: false,
+//         message: "Refresh token is invalid or expired",
+//       });
+//     }
+
+//     console.error("Logout error:", error.message);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Internal server error",
+//     });
+//   }
+// };
+
 export const logoutUser = async (req, res) => {
   try {
     const { refreshToken } = req.body;
@@ -376,45 +651,61 @@ export const logoutUser = async (req, res) => {
     if (!refreshToken) {
       return res.status(400).json({
         success: false,
-        message: "Refresh token is required",
+        message: "Refresh token is required.",
       });
     }
 
-    const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
+    const decoded = jwt.verify(
+      refreshToken,
+      process.env.REFRESH_TOKEN_SECRET
+    );
 
-    const user = await User.findById(decoded.sub).select("+refreshTokenHash");
-
-    if (!user || !user.refreshTokenHash) {
+    if (!decoded.sub || !decoded.sid) {
       return res.status(401).json({
         success: false,
-        message: "Invalid refresh token",
+        message: "Invalid refresh token.",
       });
     }
 
-    if (hashToken(refreshToken) !== user.refreshTokenHash) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid refresh token",
-      });
-    }
+    const session = await Session.findOne({
+      _id: decoded.sid,
+      user: decoded.sub,
+    }).select("+refreshTokenHash");
 
-    // Invalidate the stored refresh token
-    user.refreshTokenHash = undefined;
-
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Logout successful",
-    });
-  } catch (error) {
     if (
-      error.name === "TokenExpiredError" ||
-      error.name === "JsonWebTokenError"
+      !session ||
+      session.revokedAt ||
+      session.expiresAt <= new Date()
     ) {
       return res.status(401).json({
         success: false,
-        message: "Refresh token is invalid or expired",
+        message: "Session is already expired or revoked.",
+      });
+    }
+
+    if (session.refreshTokenHash !== hashToken(refreshToken)) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token.",
+      });
+    }
+
+    session.revokedAt = new Date();
+    await session.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "You have been logged out from this device.",
+    });
+  } catch (error) {
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError" ||
+      error.name === "CastError"
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired refresh token.",
       });
     }
 
@@ -422,7 +713,7 @@ export const logoutUser = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Internal server error",
+      message: "Something went wrong during logout.",
     });
   }
 };
@@ -461,6 +752,41 @@ export const getCurrentUser = async (req, res) => {
     });
   }
 };
+
+
+//! LOGOUT FROM ALL DEVICES
+export const logoutAllDevices = async (req, res) => {
+  try {
+    const result = await Session.updateMany(
+      {
+        user: req.user.id,
+        revokedAt: null,
+      },
+      {
+        $set: {
+          revokedAt: new Date(),
+        },
+      }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "You have been logged out from all devices.",
+      data: {
+        revokedSessions: result.modifiedCount,
+      },
+    });
+  } catch (error) {
+    console.error("Logout all devices error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while logging out from all devices.",
+    });
+  }
+};
+
+
 
 //! Refresh-token rotation !//
 

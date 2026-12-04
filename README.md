@@ -721,7 +721,183 @@ Click the edit/pencil icon and change only:
 
 to:
 
-- "role": "admin"
+-  "role": "admin"
 
 
 Save the document.
+
+----------------- -------------------
+
+## Advanced Authentication & Security
+
+----------------- -------------------
+
+
+
+
+# Phase A — Multi-device sessions #
+
+1. Login from multiple devices
+2. Store separate sessions in MongoDB
+3. Independent refresh-token rotation
+4. Logout from one device
+5. Logout from all devices
+6. Track IP address and user agent
+
+
+# Phase B — Password recovery #
+7. Forgot password API
+8. Reset password using a secure, one-time token
+
+# Phase C — Final security hardening #
+- Access-token and refresh-token security
+- Rate limiting improvements
+- Input validation
+- Secure error handling
+- Session expiration and revocation
+- Security headers and CORS review
+- Production environment configuration
+- Testing and documentation
+
+
+
+## Multi-device session management ##
+
+**** Security decision: We will never store raw refresh tokens in MongoDB. We'll also bind refresh tokens to individual session IDs so one device cannot refresh another device's session. ****
+
+
+## Understand the new JWT structure ##
+
+Your new refresh token will contain claims similar to:
+{
+  "sub": "USER_ID",
+  "sid": "SESSION_ID",
+  "iat": 1796400000,
+  "exp": 1797004800
+}
+
+
+- sub identifies the user.
+- sid identifies the particular device session.
+- iat identifies when the token was issued.
+- exp identifies when it expires.
+
+The token is signed, so clients cannot change the session ID without invalidating its signature.
+
+
+## Test this step
+1. Save the file.
+2. Restart your server.
+3. In Postman, send a POST request to:
+   
+  URL: http://localhost:5001/api/v1/auth/login
+
+4. Use the email and password of your verified test account.
+You should receive an access token, a refresh token, and a session object.
+
+- Then log in again using the same account. You should receive a different session ID and different refresh token.
+
+
+
+## Update the refresh-token controller
+Now we’ll make refresh tokens independent. When Device A refreshes its token, Device B’s session must remain unchanged.
+
+
+
+## Test in Postman
+First, log in and copy the refresh token from the response.
+
+## Test 1 — Refresh successfully
+- Method: POST
+- URL: http://localhost:5001/api/v1/auth/refresh-token
+- Body → raw → JSON:
+{
+  "refreshToken": "PASTE_YOUR_REFRESH_TOKEN_HERE"
+}
+
+
+Expected: 200 OK with a new access token and refresh token.
+
+## Test 2 — Try the old refresh token again
+
+Send the same request again with the original refresh token.
+
+Expected: 401 Unauthorized. The old token should no longer work because its hash has been replaced.
+
+## Test 3 — Refresh using another device's token
+
+Log in again to create a second session. Refresh using that second login's refresh token. It should also return 200 OK, independently of the first session.
+
+
+
+## Update logout for one device
+We’ll make logout revoke only the session associated with the refresh token you submit. Other logged-in devices will remain active.
+
+Test in Postman
+Send:
+- Method: POST
+- URL: http://localhost:5001/api/v1/auth/logout
+- Body → raw → JSON:
+{
+  "refreshToken": "PASTE_DEVICE_A_REFRESH_TOKEN"
+}
+
+
+Expected: 200 OK.
+
+Then try refreshing Device A's old refresh token. It should return 401.
+
+
+
+
+## Make logout effective immediately
+Now we'll update the authentication middleware. Every protected API request will check whether the JWT's session still exists and is active. This means a revoked session cannot continue using its access token.
+
+
+## Test immediate logout ##
+Use two separate logins for the same account.
+1. Log in as Device A and save its access token and refresh token.
+2. Log in as Device B and save its tokens.
+3. Use Device A's refresh token to call /api/v1/auth/logout.
+4. Call GET http://localhost:5001/api/v1/auth/me using Device A's old access token.
+5. Call the same endpoint using Device B's access token.
+
+## Expected results:
+     Test	                 Expected
+---------------          -------------    
+Device A logout	             200
+Device A /me	               401
+Device B /me	               200
+
+- Use the Authorization header with Bearer YOUR_ACCESS_TOKEN.
+
+Important: Tokens created before this session-based update don't contain a session ID. They will no longer work on protected routes. Log in again to get fresh tokens.
+
+
+
+
+## Logout from all devices ##
+
+# Test in Postman
+1. Log in from Device A.
+2. Log in again from Device B.
+3. Copy Device B's access token.
+4. Send this request:
+
+# POST: Logout all devices
+
+http://localhost:5001/api/v1/auth/logout-all
+
+Authorization → Bearer Token → Device B access token.
+
+Expected response:
+{
+  "success": true,
+  "message": "You have been logged out from all devices.",
+  "data": {
+    "revokedSessions": 2
+  }
+}
+
+
+The number 2 is an example; your actual count depends on active sessions.

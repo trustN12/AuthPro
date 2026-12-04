@@ -7,6 +7,7 @@ import {
   refreshAccessToken,
   logoutUser,
   getCurrentUser,
+  logoutAllDevices
 } from "../controllers/auth.controller.js";
 
 import {
@@ -30,6 +31,8 @@ router.post("/logout", logoutUser);
 router.get("/verify-email/:token", showVerificationPage);
 
 router.post("/verify-email/:token", verifyEmail);
+
+router.post("/logout-all", protect, logoutAllDevices);
 
 // Protected route
 router.get("/me", protect, getCurrentUser);

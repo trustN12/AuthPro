@@ -4,11 +4,25 @@ import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 
 //todo: Generate access token
-export const generateAccessToken = (user) => {
+// export const generateAccessToken = (user) => {
+//   return jwt.sign(
+//     {
+//       sub: user._id.toString(),
+//       role: user.role,
+//     },
+//     process.env.ACCESS_TOKEN_SECRET,
+//     {
+//       expiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || "15m",
+//     }
+//   );
+// };
+
+export const generateAccessToken = (user, sessionId = null) => {
   return jwt.sign(
     {
       sub: user._id.toString(),
       role: user.role,
+      ...(sessionId && { sid: sessionId.toString() }),
     },
     process.env.ACCESS_TOKEN_SECRET,
     {
@@ -19,10 +33,23 @@ export const generateAccessToken = (user) => {
 
 
 //todo: Generate refresh token
-export const generateRefreshToken = (user) => {
+// export const generateRefreshToken = (user) => {
+//   return jwt.sign(
+//     {
+//       sub: user._id.toString(),
+//     },
+//     process.env.REFRESH_TOKEN_SECRET,
+//     {
+//       expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || "7d",
+//     }
+//   );
+// };
+
+export const generateRefreshToken = (user, sessionId = null) => {
   return jwt.sign(
     {
       sub: user._id.toString(),
+      ...(sessionId && { sid: sessionId.toString() }),
     },
     process.env.REFRESH_TOKEN_SECRET,
     {
@@ -42,16 +69,25 @@ export const hashToken = (token) => {
 
 
 //todo: Generate both tokens
-export const generateTokenPair = (user) => {
-  const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
+// export const generateTokenPair = (user) => {
+//   const accessToken = generateAccessToken(user);
+//   const refreshToken = generateRefreshToken(user);
+
+//   return {
+//     accessToken,
+//     refreshToken,
+//   };
+// };
+export const generateTokenPair = (user, sessionId = null) => {
+  const accessToken = generateAccessToken(user, sessionId);
+
+  const refreshToken = generateRefreshToken(user, sessionId);
 
   return {
     accessToken,
     refreshToken,
   };
 };
-
 
 
 //todo: Generate a secure email verification token
