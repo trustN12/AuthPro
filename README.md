@@ -562,3 +562,166 @@ Email successfully verified ✅
 
 
 
+-------------
+-------------
+## PHASE 5 ##
+-------------
+-------------
+
+
+## Role-Based Access Control (RBAC) ##
+- RBAC means different users get different permissions.
+
+# For example:
+- User role	Permissions
+- User	Access user dashboard
+- Admin	Access admin dashboard
+- Guest	Cannot access protected dashboards
+
+## Understand the middleware order
+{
+protect,
+authorizeRoles("admin"),
+}
+
+- protect checks whether the user has a valid access token.
+- authorizeRoles("admin") checks whether that user is an admin.
+- If both checks pass, the dashboard response is returned.
+
+Expected API endpoint:
+GET http://localhost:5001/api/v1/admin/dashboard
+
+A normal user should receive 403 Forbidden. An admin should receive 200 OK.
+
+## User routes ##
+
+# How it works
+- protect checks the JWT access token.
+- authorizeRoles("user") allows only regular users.
+- Admin accounts cannot access this user-only endpoint.
+
+
+## Test Role-Based Access Control ##
+We need two accounts:
+- A verified normal user.
+- A verified admin user.
+
+
+
+
+## Test 1 — User accessing User Dashboard
+Method: GET
+URL: http://localhost:5001/api/v1/user/dashboard
+
+
+- In Postman:
+1. Open the Authorization tab.
+2. Select Bearer Token.
+3. Paste the access token from your successful login.
+4. Click Send.
+
+- Expected: 200 OK
+
+- JSON:
+{
+  "success": true,
+  "message": "Welcome to the User Dashboard!",
+  "user": {
+    "id": "YOUR_USER_ID",
+    "role": "user"
+  }
+}
+
+## Test 2 — User accessing Admin Dashboard
+Method: GET
+URL: http://localhost:5001/api/v1/admin/dashboard
+
+
+- Use the same user access token.
+
+- Expected: 403 Forbidden
+
+- JSON:
+{
+  "success": false,
+  "message": "You do not have permission to access this resource."
+}
+
+
+## Test 3 — Access without a token
+Try either dashboard endpoint without a Bearer token.
+- Expected: 401 Unauthorized
+Your authentication middleware should reject the request.
+
+
+
+       Test	                      Expected result	          Status
+----------------------         --------------------       ----------
+User → User Dashboard	                200 OK	              Passed
+User → Admin Dashboard	           403 Forbidden	          Passed
+No token → Protected Dashboard	   401 Unauthorized	        Passed
+
+
+
+## Create and test an Admin account
+
+-- Register a new account
+
+In Postman:
+
+Method: POST
+
+- URL: http://localhost:5001/api/v1/auth/register
+
+
+Body → raw → JSON
+
+{
+  "name": "AuthPro Admin",
+  "email": "your-admin-test-email@example.com",
+  "password": "AdminTest123"
+}
+
+
+## Use an email address you can access.
+
+Step 1 — Verify the admin email
+Open the verification email and complete email verification.
+
+Step 2 — Stop here
+Do not try to log in as admin yet. Registration automatically assigns the user role.
+
+We'll safely promote this test account to admin directly in MongoDB, then test its permissions.
+
+
+
+## Change the test account's role
+Open MongoDB Atlas in your browser.
+1. Open your AuthProCluster.
+2. Click Browse Collections.
+3. Open database: authpro.
+4. Open collection: users.
+5. Find the document belonging to your admin test email.
+
+
+You should see something similar to:
+{
+  "_id": "your-user-id",
+  "name": "AuthPro Admin",
+  "email": "your-admin-test-email@example.com",
+  "role": "user",
+  "isEmailVerified": true
+}
+
+
+# Edit the document
+Click the edit/pencil icon and change only:
+
+- "role": "user"
+
+to:
+
+- "role": "admin"
+
+
+Save the document.

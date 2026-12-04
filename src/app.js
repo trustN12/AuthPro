@@ -5,6 +5,8 @@ import helmet from "helmet";
 
 import authRoutes from "./routes/auth.routes.js";
 import emailRoutes from "./routes/email.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
+import userRoutes from "./routes/user.routes.js";
 
 // dotenv.config();
 
@@ -49,6 +51,9 @@ app.use("/api/v1/auth", authRoutes);
 
 
 app.use("/api/v1/email", emailRoutes);
+
+app.use("/api/v1/admin", adminRoutes);
+app.use("/api/v1/user", userRoutes);
 
 
 export default app;
