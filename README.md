@@ -984,3 +984,8 @@ Register	         Password shorter than 8 characters 	       400
 Login	                   Invalid email	                       400
 Forgot password	         Invalid email	                       400
 Reset password	         Invalid token format	                 400
+
+
+
+
+Security Hardening, Helmet security headers, Allowed origin, Unapproved origin, CORS preflight

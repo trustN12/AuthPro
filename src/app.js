@@ -20,19 +20,56 @@ import { sanitizeRequest } from "./middlewares/sanitize.middleware.js";
 //todo: express() creates our application.
 const app = express();
 
+
+//todo: Allowed frontend origins
+const allowedOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (allowedOrigins.length === 0) {
+  throw new Error("CLIENT_URL is missing from environment variables.");
+}
+
 //security middleware
 //todo: helmet() adds security-related HTTP headers.
-app.use(helmet());
+app.use(
+  helmet({
+    // Enable HSTS only in production over HTTPS.
+    strictTransportSecurity:
+      process.env.NODE_ENV === "production"
+        ? {
+            maxAge: 31536000,
+            includeSubDomains: true,
+          }
+        : false,
+  })
+);
 
 
 // CORS configuration
 //todo: cors() controls which frontend origins can access our API.
-app.use(
-  cors({
-    origin: process.env.CLIENT_URL,
-    credentials: true,
-  }),
-);
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests without an Origin header (Postman, curl, server-to-server).
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    // Do not grant CORS access to unapproved browser origins.
+    return callback(null, false);
+  },
+
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+
+  allowedHeaders: ["Content-Type", "Authorization"],
+
+  credentials: false,
+
+  maxAge: 600,
+};
+
+app.use(cors(corsOptions));
 
 // Parse incoming JSON requests
 //todo: express.json() reads JSON request bodies.
