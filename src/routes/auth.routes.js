@@ -17,12 +17,26 @@ import {
 
 import { protect } from "../middlewares/auth.middleware.js";
 
+import { loginLimiter } from "../middlewares/rateLimit.middleware.js";
+
+import {
+  validateRegister,
+  validateLogin,
+} from "../middlewares/validation.middleware.js";
+
 const router = express.Router();
 
 // Public routes
-router.post("/register", registerUser);
+// router.post("/register", registerUser);
 
-router.post("/login", loginUser);
+// router.post("/login", loginUser);
+
+// router.post("/login", loginLimiter, loginUser);
+
+
+router.post("/register", validateRegister, registerUser);
+
+router.post("/login", loginLimiter, validateLogin, loginUser);
 
 router.post("/refresh-token", refreshAccessToken);
 

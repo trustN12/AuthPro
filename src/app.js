@@ -2,11 +2,18 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 // import dotenv from "dotenv";
+// import mongoSanitize from "express-mongo-sanitize";
 
 import authRoutes from "./routes/auth.routes.js";
 import emailRoutes from "./routes/email.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import userRoutes from "./routes/user.routes.js";
+
+import passwordRoutes from "./routes/password.routes.js";
+
+import { sanitizeRequest } from "./middlewares/sanitize.middleware.js";
+
+
 
 // dotenv.config();
 
@@ -34,6 +41,9 @@ app.use(express.json({ limit: "10kb" }));
 // Parse URL-encoded requests
 app.use(express.urlencoded({ extended: true }));
 
+// app.use(mongoSanitize());
+app.use(sanitizeRequest);
+
 // Health check API
 //todo: res.status(200) sends a successful HTTP response.
 app.get("/api/v1/health", (req, res) => {
@@ -54,6 +64,8 @@ app.use("/api/v1/email", emailRoutes);
 
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/user", userRoutes);
+
+app.use("/api/v1/password", passwordRoutes);
 
 
 export default app;

@@ -901,3 +901,86 @@ Expected response:
 
 
 The number 2 is an example; your actual count depends on active sessions.
+
+
+## Phase B — Password Recovery ##
+
+1. Forgot Password
+   User enters their registered email address.
+
+2. Generate Reset Token
+   Backend creates a random token and stores only its hash.
+
+3. Send Reset Email
+   User receives a password reset link.
+
+4. Reset Password
+   User submits a new password with the reset token.
+
+5. Revoke Existing Sessions
+   All devices are logged out after a successful password reset.
+
+
+   ## What we created
+- A professional password reset email.
+- A reset button.
+- A 15-minute expiry message.
+- HTML escaping for user-provided names.
+- Both plain-text and HTML email versions.
+
+
+PASSWORD RESET URL ADDED TO THE .ENV FILE
+
+
+PASSWORD_RESET_URL=http://localhost:5173/reset-password
+
+
+Your two new API endpoints will be:
+Method	                Endpoint
+--------              -------------
+POST	         /api/v1/password/forgot-password
+POST	         /api/v1/password/reset-password
+
+
+## FINAL SECURITY HARDENING
+
+1. Rate limiting for sensitive APIs.
+2. Input validation and sanitization.
+3. Environment variable validation.
+4. MongoDB and JWT security.
+5. Error handling and logging.
+6. Security testing.
+
+
+
+# Add security against NoSQL injection
+We'll use express-mongo-sanitize to protect MongoDB queries from malicious operators such as $gt and $ne.
+
+## Install the package: 
+Run this in your VS Code terminal:
+- npm install express-mongo-sanitize
+
+
+## ADD request validation
+Now we'll validate incoming data before it reaches your controllers.
+
+We'll use express-validator to check email formats, password length, and required fields.
+
+# Install the package
+Run:
+- npm install express-validator
+
+## Create:
+src/middlewares/validation.middleware.js
+
+
+
+## Test
+Try sending invalid data:
+     API	               Invalid input	                   Expected
+  -----------        --------------------------           -----------
+Register	               Invalid email	                       400
+Register	         Password shorter than 8 characters 	       400
+Login	                   Invalid email	                       400
+Forgot password	         Invalid email	                       400
+Reset password	         Invalid token format	                 400

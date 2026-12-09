@@ -114,6 +114,27 @@ export const generateEmailVerificationToken = () => {
 
 
 
+export const generatePasswordResetToken = () => {
+  // Generate a cryptographically secure random token.
+  const resetToken = crypto.randomBytes(32).toString("hex");
+
+  // Store only the hash in MongoDB.
+  const hashedToken = hashToken(resetToken);
+
+  // Token will expire after 15 minutes.
+  const expiresAt = new Date(
+    Date.now() + 15 * 60 * 1000
+  );
+
+  return {
+    resetToken,
+    hashedToken,
+    expiresAt,
+  };
+};
+
+
+
 //!! UNDERSTAND THIS FILE !!//
 
 /* 
