@@ -4,6 +4,8 @@ import helmet from "helmet";
 // import dotenv from "dotenv";
 // import mongoSanitize from "express-mongo-sanitize";
 
+import { notFound, errorHandler } from "./middlewares/error.middleware.js";
+
 import authRoutes from "./routes/auth.routes.js";
 import emailRoutes from "./routes/email.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
@@ -13,13 +15,10 @@ import passwordRoutes from "./routes/password.routes.js";
 
 import { sanitizeRequest } from "./middlewares/sanitize.middleware.js";
 
-
-
 // dotenv.config();
 
 //todo: express() creates our application.
 const app = express();
-
 
 //todo: Allowed frontend origins
 const allowedOrigins = (process.env.CLIENT_URL || "")
@@ -43,9 +42,8 @@ app.use(
             includeSubDomains: true,
           }
         : false,
-  })
+  }),
 );
-
 
 // CORS configuration
 //todo: cors() controls which frontend origins can access our API.
@@ -92,10 +90,8 @@ app.get("/api/v1/health", (req, res) => {
   });
 });
 
-
 // Authentication routes
 app.use("/api/v1/auth", authRoutes);
-
 
 app.use("/api/v1/email", emailRoutes);
 
@@ -104,13 +100,23 @@ app.use("/api/v1/user", userRoutes);
 
 app.use("/api/v1/password", passwordRoutes);
 
+//!!!!!!!!!! Temporary error testing route
+// app.get("/api/v1/test-error", (req, res, next) => {
+//   next(new Error("This is a test internal server error."));
+// });
+
+// app.get("/api/v1/test-error", (req, res, next) => {
+//   next(new Error("Sensitive internal test information."));
+// });
+//!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+// Handle unknown routes
+app.use(notFound);
+
+// Centralized error handler
+app.use(errorHandler);
 
 export default app;
-
-
-
-
-
 
 // import express from "express";
 // import dotenv from "dotenv";

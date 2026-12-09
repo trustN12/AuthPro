@@ -987,5 +987,3 @@ Reset password	         Invalid token format	                 400
 
 
 
-
-Security Hardening, Helmet security headers, Allowed origin, Unapproved origin, CORS preflight
