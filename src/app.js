@@ -15,6 +15,8 @@ import passwordRoutes from "./routes/password.routes.js";
 
 import { sanitizeRequest } from "./middlewares/sanitize.middleware.js";
 
+// import User from "./models/user.model.js";
+
 // dotenv.config();
 
 //todo: express() creates our application.
@@ -100,15 +102,49 @@ app.use("/api/v1/user", userRoutes);
 
 app.use("/api/v1/password", passwordRoutes);
 
-//!!!!!!!!!! Temporary error testing route
+//!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+//!!!!!!!!!! Temporary error testing route !!!!!!!!!!!!!!!!!!!!
+//!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+//! TEST 1
 // app.get("/api/v1/test-error", (req, res, next) => {
 //   next(new Error("This is a test internal server error."));
 // });
 
+//! TEST 2
 // app.get("/api/v1/test-error", (req, res, next) => {
 //   next(new Error("Sensitive internal test information."));
 // });
-//!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+//! TEST 3
+// app.get("/api/v1/test-validation", async (req, res, next) => {
+//   try {
+//     const testUser = new User({
+//       name: "A",
+//       email: "invalid-email",
+//       password: "123",
+//     });
+
+//     await testUser.validate();
+
+//     res.status(200).json({
+//       success: true,
+//       message: "Mongoose validation passed.",
+//     });
+//   } catch (error) {
+//     next(error);
+//   }
+// });
+
+//! TEST 4
+// app.get("/api/v1/test-server-error", (req, res, next) => {
+//   const error = new Error("Simulated database failure");
+//   next(error);
+// });
+
+//!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+//!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+//!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 // Handle unknown routes
 app.use(notFound);

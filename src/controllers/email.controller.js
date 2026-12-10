@@ -58,7 +58,7 @@ export const showVerificationPage = async (req, res) => {
 
 
 // Verify the user's email address
-export const verifyEmail = async (req, res) => {
+export const verifyEmail = async (req, res, next) => {
   try {
     const { token } = req.params;
 
@@ -107,12 +107,7 @@ export const verifyEmail = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Email verification error:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to verify email. Please try again.",
-    });
+    return next(error);
   }
 };
 
@@ -121,7 +116,7 @@ export const verifyEmail = async (req, res) => {
 // RESEND EMAIL VERIFICATION
 // ======================================
 
-export const resendVerificationEmail = async (req, res) => {
+export const resendVerificationEmail = async (req, res, next) => {
   try {
     const { email } = req.body;
 
@@ -198,15 +193,7 @@ export const resendVerificationEmail = async (req, res) => {
     });
 
   } catch (error) {
-    console.error(
-      "Resend verification error:",
-      error.message
-    );
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error.",
-    });
+    return next(error);
   }
 };
 

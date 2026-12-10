@@ -16,7 +16,7 @@ import {
 } from "../utils/passwordResetTemplate.js";
 
 // FORGOT PASSWORD
-export const forgotPassword = async (req, res) => {
+export const forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body;
 
@@ -85,18 +85,13 @@ export const forgotPassword = async (req, res) => {
 
     return res.status(200).json(genericResponse);
   } catch (error) {
-    console.error("Forgot password error:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to process your request right now.",
-    });
+    return next(error);
   }
 };
 
 
 // RESET PASSWORD
-export const resetPassword = async (req, res) => {
+export const resetPassword = async (req, res, next) => {
   try {
     const { token, newPassword } = req.body;
 
@@ -165,11 +160,6 @@ export const resetPassword = async (req, res) => {
         "Password reset successful. Please log in with your new password.",
     });
   } catch (error) {
-    console.error("Reset password error:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to reset your password right now.",
-    });
+    return next(error);
   }
 };

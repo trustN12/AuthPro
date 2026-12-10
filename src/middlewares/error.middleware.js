@@ -1,53 +1,85 @@
 
 export const notFound = (req, res, next) => {
-  const error = new Error(`Route not found: ${req.method} ${req.originalUrl}`);
-  error.statusCode = 404;
+  const error = new Error(
+    `Route not found: ${req.method} ${req.originalUrl}`
+  );
 
+  error.statusCode = 404;
   next(error);
 };
 
 export const errorHandler = (error, req, res, next) => {
   let statusCode = error.statusCode || error.status || 500;
+  let message = "Internal server error.";
+  let validationErrors;
 
-  // Handle invalid JSON sent in the request body.
-  if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
-    statusCode = 400;
+  // Ensure the status code is valid.
+  if (
+    !Number.isInteger(statusCode) ||
+    statusCode < 400 ||
+    statusCode > 599
+  ) {
+    statusCode = 500;
   }
 
-  // Handle Mongoose validation errors.
-  if (error.name === "ValidationError") {
+  // 1. Malformed JSON
+  if (
+    error instanceof SyntaxError &&
+    error.status === 400 &&
+    "body" in error
+  ) {
     statusCode = 400;
+    message = "Invalid JSON request body.";
   }
 
-  // Handle invalid MongoDB ObjectId errors.
-  if (error.name === "CastError") {
+  // 2. Mongoose validation errors
+  else if (error.name === "ValidationError") {
     statusCode = 400;
+    message = "Database validation failed.";
+
+    validationErrors = Object.values(error.errors).map((item) => ({
+      field: item.path,
+      message: item.message,
+    }));
   }
 
-  // Handle duplicate MongoDB values, such as an existing email.
-  if (error.code === 11000) {
+  // 3. Invalid MongoDB ObjectId
+  else if (error.name === "CastError") {
+    statusCode = 400;
+    message = "Invalid resource identifier.";
+  }
+
+  // 4. Duplicate MongoDB records
+  else if (error.code === 11000) {
     statusCode = 409;
+    message = "A record with this value already exists.";
   }
 
-  // Log the full error on the server, not in the API response.
+  // 5. Other client errors
+  else if (statusCode < 500) {
+    message = error.message || "Request failed.";
+  }
+
+  // Log detailed errors on the server.
   console.error("API Error:", error);
 
   const isProduction = process.env.NODE_ENV === "production";
 
-  let message = "Internal server error.";
-
-  if (statusCode < 500) {
-    message = error.message || "Request failed.";
-  } else if (!isProduction) {
-    message = error.message || message;
+  // Never expose unexpected internal errors in production.
+  if (statusCode >= 500) {
+    message = isProduction
+      ? "Internal server error."
+      : error.message || "Internal server error.";
   }
 
   res.status(statusCode).json({
     success: false,
     message,
-    ...( !isProduction && { stack: error.stack }),
+    ...(validationErrors && { errors: validationErrors }),
+    ...(!isProduction && { stack: error.stack }),
   });
 };
+
 
 
 /*
