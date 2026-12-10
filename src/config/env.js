@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 import { z } from "zod";
 
@@ -14,6 +13,11 @@ const envSchema = z.object({
   API_BASE_URL: z.string().url("API_BASE_URL must be a valid URL"),
 
   MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+
+  REDIS_URL: z
+    .string()
+    .url("REDIS_URL must be a valid URL")
+    .default("redis://127.0.0.1:6379"),
 
   ACCESS_TOKEN_SECRET: z.string().min(32),
   REFRESH_TOKEN_SECRET: z.string().min(32),
@@ -44,11 +48,10 @@ if (!parsedEnv.success) {
 }
 
 if (
-  parsedEnv.data.ACCESS_TOKEN_SECRET ===
-  parsedEnv.data.REFRESH_TOKEN_SECRET
+  parsedEnv.data.ACCESS_TOKEN_SECRET === parsedEnv.data.REFRESH_TOKEN_SECRET
 ) {
   console.error(
-    "ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET must be different."
+    "ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET must be different.",
   );
 
   process.exit(1);

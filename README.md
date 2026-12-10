@@ -987,4 +987,96 @@ Reset password	         Invalid token format	                 400
 
 
 
- 
+ ## REDIS & DOCKER ##
+
+ # Check your development environment
+
+Command 1
+docker --version
+
+
+Command 2
+docker compose version
+
+
+Command 3
+redis-server --version
+
+
+
+IF DOCKER INSTALLED THEN OPEN DOCKER
+
+- docker info
+
+THEN
+
+- docker run -d \
+  --name authpro-redis \
+  -p 6379:6379 \
+  --restart unless-stopped \
+  redis:7-alpine
+
+THEN ->>
+
+## Check running containers
+- docker ps
+
+## TEST REDIS CONNECTION
+- docker exec -it authpro-redis redis-cli ping
+
+## EXPECTED OUTPUT:
+PONG
+
+## Install ioredis in AuthPro
+Now we'll connect Redis with your Node.js application.
+
+- What is ioredis?
+>> ioredis is a Node.js library that allows your application to communicate with Redis.
+
+For example:
+await redis.set("username", "Nabarun");
+const name = await redis.get("username");
+
+
+**** Redis stores the value, and Node.js can retrieve it. ****
+
+
+
+## NOW INSTALL
+
+- npm install ioredis
+
+
+## VERIFY IT
+- npm list ioredis
+
+
+## Configure Redis connection
+
+## Update .env
+Open your project's .env file.
+
+Add this line:
+REDIS_URL=redis://127.0.0.1:6379
+
+
+Your Redis connection details are:
+- Host: 127.0.0.1
+- Port: 6379
+- Database: 0 (default)
+
+
+## Update src/config/env.js
+- Find your existing envSchema.
+
+- Add this property inside z.object({ ... }):
+
+REDIS_URL: z
+  .string()
+  .url("REDIS_URL must be a valid URL")
+  .default("redis://127.0.0.1:6379"),
+
+
+For example, place it after MONGODB_URI.
+
+This means Zod will validate the Redis URL when AuthPro starts.

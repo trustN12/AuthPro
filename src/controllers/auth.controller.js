@@ -13,6 +13,14 @@ import { getVerificationEmailTemplate } from "../utils/emailTemplates.js";
 
 import { generateTokenPair, hashToken } from "../utils/token.js";
 
+
+import {
+  getCache,
+  setCache,
+} from "../services/cache.service.js";
+
+import { cacheKeys } from "../utils/cacheKeys.js";
+
 // ======================================
 // REGISTER USER
 // ======================================
@@ -415,9 +423,62 @@ export const logoutUser = async (req, res, next) => {
 // GET CURRENT USER
 // ======================================
 
+// export const getCurrentUser = async (req, res, next) => {
+//   try {
+//     const user = await User.findById(req.user.id);
+
+//     if (!user) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "User not found",
+//       });
+//     }
+
+//     return res.status(200).json({
+//       success: true,
+//       user: {
+//         id: user._id,
+//         name: user.name,
+//         email: user.email,
+//         role: user.role,
+//         isEmailVerified: user.isEmailVerified,
+//       },
+//     });
+//   }  catch (error) {
+//     return next(error);
+//   }
+// };
+
+
 export const getCurrentUser = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.id);
+    const cacheKey = cacheKeys.userProfile(req.user.id);
+
+    // Step 1: Check Redis
+    let cachedUser = null;
+
+    try {
+      cachedUser = await getCache(cacheKey);
+    } catch (cacheError) {
+      console.error("Redis cache read failed:", cacheError.message);
+    }
+
+    // Step 2: Return cached profile if available
+    if (cachedUser) {
+      console.log("USER PROFILE: Redis Cache HIT");
+
+      return res.status(200).json({
+        success: true,
+        user: cachedUser,
+      });
+    }
+
+    console.log("USER PROFILE: Redis Cache MISS");
+
+    // Step 3: Fetch profile from MongoDB
+    const user = await User.findById(req.user.id).select(
+      "name email role isEmailVerified"
+    );
 
     if (!user) {
       return res.status(404).json({
@@ -426,20 +487,33 @@ export const getCurrentUser = async (req, res, next) => {
       });
     }
 
+    // Step 4: Prepare safe user data
+    const userProfile = {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      isEmailVerified: user.isEmailVerified,
+    };
+
+    // Step 5: Save profile in Redis for 5 minutes
+    try {
+      await setCache(cacheKey, userProfile, 300);
+    } catch (cacheError) {
+      console.error("Redis cache write failed:", cacheError.message);
+    }
+
+    // Step 6: Return profile
     return res.status(200).json({
       success: true,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isEmailVerified: user.isEmailVerified,
-      },
+      user: userProfile,
     });
-  }  catch (error) {
+
+  } catch (error) {
     return next(error);
   }
 };
+
 
 
 //! LOGOUT FROM ALL DEVICES

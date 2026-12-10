@@ -32,6 +32,27 @@ const userSchema = new mongoose.Schema(
       ],
     },
 
+    pendingEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      maxlength: 254,
+      match: [
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+        "Please provide a valid email address",
+      ],
+    },
+
+    pendingEmailVerificationTokenHash: {
+      type: String,
+      select: false,
+    },
+
+    pendingEmailVerificationTokenExpires: {
+      type: Date,
+      select: false,
+    },
+
     // password: {
     //   type: String,
     //   required: [true, "Password is required"],

@@ -103,3 +103,52 @@ export const validateResetPassword = [
 
   validateRequest,
 ];
+
+
+// Profile update validation
+export const validateUpdateProfile = [
+  // Allow only name and email fields
+  body().custom((_, { req }) => {
+    const allowedFields = ["name", "email"];
+    const receivedFields = Object.keys(req.body || {});
+
+    if (receivedFields.length === 0) {
+      throw new Error("Please provide at least one field to update.");
+    }
+
+    const invalidFields = receivedFields.filter(
+      (field) => !allowedFields.includes(field)
+    );
+
+    if (invalidFields.length > 0) {
+      throw new Error("You can only update your name and email.");
+    }
+
+    return true;
+  }),
+
+  // Validate name when provided
+  body("name")
+    .optional()
+    .isString()
+    .withMessage("Name must be a string.")
+    .bail()
+    .trim()
+    .notEmpty()
+    .withMessage("Name cannot be empty.")
+    .isLength({ min: 2, max: 50 })
+    .withMessage("Name must contain 2 to 50 characters."),
+
+  // Validate email when provided
+  body("email")
+    .optional()
+    .isString()
+    .withMessage("Email must be a string.")
+    .bail()
+    .trim()
+    .isEmail()
+    .withMessage("Please provide a valid email address.")
+    .normalizeEmail(),
+
+  validateRequest,
+];
